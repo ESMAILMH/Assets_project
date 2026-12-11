@@ -34,7 +34,18 @@ public static class FontSetup
             Directory.CreateDirectory(target);
             using var key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows NT\CurrentVersion\Fonts");
 
-            foreach (string file in Directory.GetFiles(source, "*.ttf"))
+            string[] files = Directory.GetFiles(source, "*.ttf");
+
+            // ثُبّت الخط في مرة سابقة لكن Windows لا يراه (إصدار قديم من Windows 10 لا يدعم خطوط المستخدم،
+            // أو يحتاج تسجيل خروج). لا نعيد التثبيت ولا نغلق البرنامج حتى لا يتكرر ذلك في كل تشغيل،
+            // بل يعمل البرنامج بالخط الافتراضي، وننبّه المستخدم مرة واحدة فقط.
+            if (files.All(f => File.Exists(Path.Combine(target, Path.GetFileName(f)))))
+            {
+                WarnOnce(source);
+                return false;
+            }
+
+            foreach (string file in files)
             {
                 string dest = Path.Combine(target, Path.GetFileName(file));
                 if (!File.Exists(dest)) File.Copy(file, dest);
@@ -49,5 +60,23 @@ public static class FontSetup
                     "زر الفأرة الأيمن على الملف ← تثبيت.\n\n" + ex.Message);
             return false;
         }
+    }
+
+    /// <summary>رسالة لمرة واحدة فقط: كيف يُثبَّت الخط يدوياً إن لم يتعرف عليه Windows.</summary>
+    private static void WarnOnce(string source)
+    {
+        string marker = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "AssetTracking", "font-warning-shown");
+        if (File.Exists(marker)) return;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
+            File.WriteAllText(marker, DateTime.Now.ToString("s"));
+        }
+        catch (Exception) { /* لا يهم إن لم يُحفظ */ }
+
+        Ui.Warn("لم يتعرف Windows على خط Cairo، وسيعمل البرنامج بالخط الافتراضي.\n\n" +
+                "لتثبيت الخط يدوياً: افتح المجلد التالي، ثم اضغط بالزر الأيمن على كل ملف خط ← «تثبيت لجميع المستخدمين»:\n" +
+                source + "\n\nأو سجّل الخروج من Windows ثم ادخل من جديد.");
     }
 }
