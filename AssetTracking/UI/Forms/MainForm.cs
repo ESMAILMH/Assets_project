@@ -55,6 +55,7 @@ public partial class MainForm : Form
         }
         ApplyRole(user);
         flpMenu.Resize += (_, _) => FitMenu();   // يعيد الحساب عند تغيير حجم النافذة
+        Shown += (_, _) => FitMenu();            // أول حساب بعد ظهور النافذة بحجمها الحقيقي
 
         KeyDown += (_, e) =>   // F5 = تحديث الصفحة الحالية
         {
@@ -108,6 +109,8 @@ public partial class MainForm : Form
     /// </summary>
     private void FitMenu()
     {
+        // نحسب بعد ظهور النافذة فقط، لأن Windows يكبّر الأحجام حسب إعداد تكبير الشاشة عند التحميل
+        if (!IsHandleCreated || !Visible) return;
         if (_buttonHeight == 0)
         {
             _buttonHeight = btnDashboard.Height;
